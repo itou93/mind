@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>校舎内 WebAR テスト（3マーカー構成）</title>
+
+    <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.2.0/dist/aframe-extras.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.2/dist/mindar-image-aframe.prod.js"></script>
+
+    <style>
+        html, body { 
+            margin: 0; padding: 0;
+            width: 100vw; height: 100vh; height: 100dvh;
+            overflow: hidden; font-family: 'Helvetica Neue', Arial, sans-serif; 
+            background-color: #000000 !important; 
+        }
+        #ar-container, a-scene {
+            position: fixed !important; top: 0 !important; left: 0 !important;
+            width: 100vw !important; height: 100vh !important; height: 100dvh !important;
+            z-index: 1 !important; overflow: hidden !important;
+        }
+        .btn-back {
+            position: fixed; top: 20px; left: 20px; z-index: 10000;
+            background-color: rgba(0, 0, 0, 0.6); color: #ffffff;
+            padding: 10px 18px; border-radius: 20px; text-decoration: none;
+            font-weight: bold; font-size: 16px; border: 2px solid #ffffff;
+        }
+        .floor-selector {
+            position: fixed; top: 20px; right: 20px; z-index: 10000;
+            display: flex; gap: 6px; background: rgba(0, 0, 0, 0.6);
+            padding: 6px; border-radius: 20px; border: 2px solid #ffffff;
+        }
+        .floor-btn {
+            background: transparent; color: white; border: none;
+            padding: 8px 14px; border-radius: 12px; font-weight: bold;
+            font-size: 14px; cursor: pointer;
+        }
+        .floor-btn.active { background: #10b981; color: white; }
+        .mindar-ui-overlay, .mindar-ui-scanning { display: none !important; }
+
+        /* 画面下部の読み取り・スタンプログパネル */
+        #soft-log-panel {
+            position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+            width: 88%; max-width: 360px;
+            background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(8px);
+            color: #333333; padding: 14px 18px; border-radius: 20px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); z-index: 10000;
+            border: 1px solid rgba(255, 255, 255, 0.6); text-align: center;
+        }
+        .log-header {
+            display: flex; justify-content: space-between; align-items: center;
+            font-weight: bold; font-size: 15px; margin-bottom: 6px;
+        }
+        .log-status-badge {
+            font-size: 12px; padding: 3px 10px; border-radius: 12px;
+            background: #e2e8f0; color: #475569; font-weight: bold;
+        }
+        .log-message { font-size: 13px; color: #64748b; line-height: 1.4; margin: 0; }
+
+        .stamp-dialog-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0, 0, 0, 0.7); z-index: 20000; display: none;
+            align-items: center; justify-content: center; backdrop-filter: blur(5px);
+        }
+        .stamp-dialog-box {
+            background: #ffffff; width: 85%; max-width: 340px;
+            border-radius: 20px; padding: 24px 20px; text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <a href="videoMaya.html" class="btn-back">← 戻る</a>
+
+    <!-- テスト用の3フロア切り替えボタン -->
+    <div class="floor-selector">
+        <button id="btn-4f" class="floor-btn" onclick="switchFloor('4f')">4F</button>
+        <button id="btn-1f" class="floor-btn" onclick="switchFloor('1f')">1F</button>
+        <button id="btn-2f" class="floor-btn" onclick="switchFloor('2f')">2F</button>
+    </div>
+
+    <div id="ar-container"></div>
+
+    <!-- スタンプ・マーカー読み取りログパネル -->
+    <div id="soft-log-panel">
+        <div class="log-header">
+            <span id="log-floor-title">📷 マーカー読み取り</span>
+            <span id="log-status" class="log-status-badge">スキャン中</span>
+        </div>
+        <p id="log-message" class="log-message">ポスターやマーカーにカメラをかざしてみよう！</p>
+    </div>
+
+    <!-- スタンプ獲得チャンスダイアログ -->
+    <div id="stamp-dialog" class="stamp-dialog-overlay">
+        <div class="stamp-dialog-box">
+            <h3 style="margin-top: 0; color: #059669; font-size: 20px;">🎉 スタンプ獲得チャンス！</h3>
+            <p id="stamp-msg" style="font-size: 14px; color: #444; line-height: 1.6; margin-bottom: 20px;">
+                スポットを検出しました！<br>マップを開いてスタンプを押しますか？
+            </p>
+            <div style="display: flex; gap: 10px;">
+                <button onclick="closeStampDialog()" style="flex: 1; padding: 12px; border: none; background: #94a3b8; color: white; border-radius: 12px; font-weight: bold; cursor: pointer;">まだ見にいく</button>
+                <button onclick="goToMap()" style="flex: 1; padding: 12px; border: none; background: #f59e0b; color: white; border-radius: 12px; font-weight: bold; cursor: pointer;">マップへGO!</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // ★ テスト用 3つの .mind ファイル設定（4F・1F・2F）
+    // テストしたい .mind パスやモデル、文字に合わせて書き換えてください
+    const floorData = {
+        '4f': {
+            name: '4F 情報技術科エリア',
+            mind: 'mind/senkousitu.mind',
+            model: 'maya/zyougi_saisin.glb',
+            modelScale: '13 13 13',
+            modelPos: '0.7 0.6 0.1',
+            modelRot: '0 90 0',
+            cardPos: '0.7 -0.05 0.2',
+            cardColor: '#2563eb',
+            cardTitle: '4F 情報技術科',
+            cardText: 'プログラミング・CG・AIなど\nITエンジニアの技術を極めるよ！',
+            video: '動画/jgvideo2.mp4'
+        },
+        '1f': {
+            name: '1F 電子機械科エリア',
+            mind: 'mind/1f2.mind',
+            model: 'maya/zyougi_saisin.glb',
+            modelScale: '0.08 0.08 0.08',
+            modelPos: '0.7 0.6 0.1',
+            modelRot: '0 0 0',
+            cardPos: '0.7 -0.05 0.2',
+            cardColor: '#0284c7',
+            cardTitle: '1F 電子機械科',
+            cardText: 'ロボット制御や電子回路など\nものづくりの最先端を学ぶよ！',
+            video: '動画/denki.mp4'
+        },
+        '2f': {
+            name: '2F 食物調理科エリア',
+            mind: 'mind/2f2.mind',
+            model: 'maya/syokutyou.glb',
+            modelScale: '1.0 1.0 1.0',
+            modelPos: '0.7 0.6 0.1',
+            modelRot: '0 0 0',
+            cardPos: '0.7 -0.05 0.2',
+            cardColor: '#ea580c',
+            cardTitle: '2F 食物調理科',
+            cardText: 'プロの調理技術と栄養学を学び\n調理師免許の取得を目指すよ！',
+            video: '動画/syokutyou.mp4'
+        }
+    };
+
+    const urlParams = new URLSearchParams(window.location.search);
+    let selectedFloor = (urlParams.get('floor') || '4f').toLowerCase();
+    if (!floorData[selectedFloor]) selectedFloor = '4f';
+
+    let currentConfig = floorData[selectedFloor];
+    let dialogShownThisSession = false;
+
+    let stampTimer = null;
+    let countdownInterval = null;
+
+    // 日本語テキストを看板画像（DataURL）に変換する関数
+    function createSignboardDataURL(title, text, accentColor = '#2563eb') {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1024;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        const pad = 20;
+        const r = 44;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(pad, pad, canvas.width - pad * 2, canvas.height - pad * 2, r);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+        ctx.fill();
+
+        ctx.lineWidth = 14;
+        ctx.strokeStyle = accentColor;
+        ctx.stroke();
+        ctx.clip();
+
+        ctx.fillStyle = accentColor;
+        ctx.fillRect(pad, pad, canvas.width - pad * 2, 130);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 54px "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(title, canvas.width / 2, pad + 68);
+
+        ctx.fillStyle = '#1e293b';
+        ctx.font = 'bold 44px "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif';
+        const lines = text.split('\n');
+        const lineHeight = 68;
+        const bodyCenterY = 315;
+        const startY = bodyCenterY - ((lines.length - 1) * lineHeight) / 2;
+
+        lines.forEach((line, i) => {
+            ctx.fillText(line, canvas.width / 2, startY + i * lineHeight);
+        });
+
+        ctx.restore();
+        return canvas.toDataURL('image/png');
+    }
+
+    function updateSoftLog(status, message, isSuccess = true) {
+        const statusEl = document.getElementById('log-status');
+        const msgEl = document.getElementById('log-message');
+
+        if (statusEl && msgEl) {
+            statusEl.textContent = status;
+            if (isSuccess) {
+                statusEl.style.background = '#d1fae5';
+                statusEl.style.color = '#047857';
+            } else {
+                statusEl.style.background = '#e2e8f0';
+                statusEl.style.color = '#475569';
+            }
+            msgEl.textContent = message;
+        }
+    }
+
+    function clearStampTimers() {
+        if (stampTimer) {
+            clearTimeout(stampTimer);
+            stampTimer = null;
+        }
+        if (countdownInterval) {
+            clearInterval(countdownInterval);
+            countdownInterval = null;
+        }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        updateActiveButton(selectedFloor);
+        const titleEl = document.getElementById('log-floor-title');
+        if (titleEl) titleEl.textContent = `📷 ${selectedFloor.toUpperCase()} マーカー読み取り`;
+        updateSoftLog('スキャン中', `${currentConfig.name}のマーカーにかざしてね！`, false);
+
+        buildARScene();
+    });
+
+    function updateActiveButton(floorPrefix) {
+        document.querySelectorAll('.floor-btn').forEach(btn => btn.classList.remove('active'));
+        const activeBtn = document.getElementById(`btn-${floorPrefix}`);
+        if (activeBtn) activeBtn.classList.add('active');
+    }
+
+    function buildARScene() {
+        const container = document.getElementById('ar-container');
+        if (!container) return;
+
+        const targets = currentConfig.mind;
+        const modelRotation = currentConfig.modelRot || '0 0 0';
+        const cardPosition = currentConfig.cardPos || '0.7 -0.05 0.2';
+
+        const signboardImg = createSignboardDataURL(
+            currentConfig.cardTitle || currentConfig.name,
+            currentConfig.cardText || '',
+            currentConfig.cardColor || '#2563eb'
+        );
+
+        container.innerHTML = `
+        <a-scene
+            id="ar-scene"
+            mindar-image="imageTargetSrc: ${targets}; autoStart: true; uiLoading: no; uiError: no; maxTrack: 1; warmupTolerance: 12; missTolerance: 5; filterMinCF: 0.001; filterBeta: 1;"
+            color-space="sRGB"
+            renderer="colorManagement: true, physicallyCorrectLights: true"
+            vr-mode-ui="enabled: false"
+            device-orientation-permission-ui="enabled: false">
+
+            <a-assets>
+                <a-asset-item id="ar-model-asset" src="${currentConfig.model}"></a-asset-item>
+                <img id="ar-signboard-img" src="${signboardImg}">
+            </a-assets>
+
+            <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+            <a-entity light="type: ambient; color: #ffffff; intensity: 2.0;"></a-entity>
+            <a-entity light="type: directional; color: #ffffff; intensity: 1.0;" position="1 2 1"></a-entity>
+
+            <!-- targetIndex: 0 -> 3Dモデル + 下部の紹介看板表示 -->
+            <a-entity mindar-image-target="targetIndex: 0" id="target-0">
+                <a-entity
+                    gltf-model="#ar-model-asset"
+                    animation-mixer="clip: *; loop: repeat;"
+                    position="${currentConfig.modelPos}"
+                    scale="${currentConfig.modelScale}"
+                    rotation="${modelRotation}">
+                </a-entity>
+
+                <!-- キャラの下に表示される紹介看板 -->
+                <a-plane
+                    id="char-signboard"
+                    src="#ar-signboard-img"
+                    position="${cardPosition}"
+                    rotation="0 0 0"
+                    width="1.15"
+                    height="0.575"
+                    material="shader: flat; transparent: true; side: double;">
+                </a-plane>
+            </a-entity>
+        </a-scene>
+        `;
+
+        const sceneEl = document.getElementById('ar-scene');
+        if (sceneEl.hasLoaded) {
+            setupTargetEvents();
+        } else {
+            sceneEl.addEventListener('loaded', setupTargetEvents);
+        }
+    }
+
+    function switchFloor(floorPrefix) {
+        if (floorPrefix === selectedFloor) return;
+        clearStampTimers();
+        window.location.href = `?floor=${floorPrefix}`;
+    }
+
+    function triggerStampChance() {
+        try {
+            localStorage.setItem('detected_floor', selectedFloor);
+        } catch (e) {
+            console.warn("localStorage書き込みエラー:", e);
+        }
+
+        updateSoftLog(
+            'スポット検出！',
+            `🎉 ${selectedFloor.toUpperCase()}のスタンプが押せます！マップを開こう`,
+            true
+        );
+
+        if (!dialogShownThisSession) {
+            dialogShownThisSession = true;
+            const stampMsg = document.getElementById('stamp-msg');
+            const stampDialog = document.getElementById('stamp-dialog');
+            if (stampMsg && stampDialog) {
+                stampMsg.innerHTML = `${currentConfig.name}を検出しました！<br>マップを開いてスタンプを押しますか？`;
+                stampDialog.style.display = 'flex';
+            }
+        }
+    }
+
+    function setupTargetEvents() {
+        const target0 = document.getElementById('target-0');
+
+        if (target0) {
+            target0.addEventListener('targetFound', () => {
+                clearStampTimers();
+                updateSoftLog('3Dモデル検出！', `✨ ${currentConfig.name}のキャラクターが出現中！`, true);
+
+                // 3秒間かざし続けたらスタンプ獲得ダイアログを表示
+                stampTimer = setTimeout(() => {
+                    clearStampTimers();
+                    triggerStampChance();
+                }, 3000);
+            });
+
+            target0.addEventListener('targetLost', () => {
+                clearStampTimers();
+                updateSoftLog('スキャン中', `${currentConfig.name}のマーカーにかざしてね！`, false);
+            });
+        }
+    }
+
+    function closeStampDialog() {
+        document.getElementById('stamp-dialog').style.display = 'none';
+    }
+
+    function goToMap() {
+        window.location.href = `map.html?floor=${selectedFloor}`;
+    }
+</script>
+</body>
+</html>
