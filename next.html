@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>扉MindAR（大型カード＋右サイドから奥へ伸びる特大矢印ナビ）</title>
+  <title>扉MindAR（揺れ軽減＋大型カード＋カード下奥行き連続矢印）</title>
 
   <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.2.0/dist/aframe-extras.min.js"></script>
@@ -64,9 +64,7 @@
   <script>
     // =========================================================================
     // 【3つの扉データ設定】
-    // ・arrowSide:
-    //     'right-depth' -> 右サイドから奥へ大きく吸い込まれる連続矢印（画像イメージ通り）
-    //     'left-depth'  -> 左サイドから奥へ大きく吸い込まれる連続矢印
+    // ・大型カード（2.65 x 1.45）を維持し、そのすぐ下に奥行き連続シェブロン矢印を配置
     // =========================================================================
     const DOORS_DATA = {
       senkou: {
@@ -74,13 +72,12 @@
         mind: "mind/senkousitu.mind",
         model: "maya/zyougi_saisin.glb",
         modelScale: "12 12 12",
-        modelPos: "-0.45 0.85 0.1",   // 大きなカードの上に配置
+        modelPos: "-0.35 0.90 0.1",
         modelRot: "0 0 0",
-        cardPos: "-0.25 -0.15 0.12",  // 赤枠サイズで大きく配置
+        cardPos: "0 -0.05 0.12",
         cardColor: "#2563eb",
         cardTitle: "次の部屋：穿孔室",
         cardText: "昔のコンピュータの記録媒体\n「せん孔カード」の部屋だよ！",
-        arrowSide: "right-depth",
         arrowLabel: "このドアの中へ進む"
       },
       densan: {
@@ -88,13 +85,12 @@
         mind: "mind/densan.mind",
         model: "maya/zyougi_saisin.glb",
         modelScale: "12 12 12",
-        modelPos: "-0.45 0.85 0.1",
+        modelPos: "-0.35 0.90 0.1",
         modelRot: "0 0 0",
-        cardPos: "-0.25 -0.15 0.12",
+        cardPos: "0 -0.05 0.12",
         cardColor: "#059669",
         cardTitle: "次の部屋：電算室",
         cardText: "大型計算機や歴史あるマシンが\n並ぶ電算室へようこそ！",
-        arrowSide: "right-depth",
         arrowLabel: "電算室の中へ進む"
       },
       puro: {
@@ -102,13 +98,12 @@
         mind: "mind/puro.mind",
         model: "maya/zyougi_saisin.glb",
         modelScale: "12 12 12",
-        modelPos: "-0.45 0.85 0.1",
+        modelPos: "-0.35 0.90 0.1",
         modelRot: "0 0 0",
-        cardPos: "-0.25 -0.15 0.12",
+        cardPos: "0 -0.05 0.12",
         cardColor: "#d97706",
         cardTitle: "次の部屋：puroルーム",
         cardText: "部屋中に30体のキャラが隠れてる！\nお気に入りを探して撮ろう！",
-        arrowSide: "right-depth",
         arrowLabel: "puroルームへ進む"
       }
     };
@@ -156,6 +151,7 @@
       return canvas.toDataURL('image/png');
     }
 
+    // GoogleマップAR風の白抜き＋青枠シェブロン（＞）画像生成
     function createChevronDataURL() {
       const canvas = document.createElement('canvas');
       canvas.width = 512;
@@ -208,10 +204,11 @@
       const chevronUrl = createChevronDataURL();
 
       const container = document.getElementById('ar-container');
+      // ★ filterMinCF: 0.0001, filterBeta: 0.005 でガクガク揺れを大幅軽減
       container.innerHTML = `
         <a-scene
           id="ar-scene"
-          mindar-image="imageTargetSrc: ${config.mind}; autoStart: true; uiLoading: no; uiError: no; maxTrack: 1; warmupTolerance: 10; missTolerance: 5; filterMinCF: 0.001; filterBeta: 1;"
+          mindar-image="imageTargetSrc: ${config.mind}; autoStart: true; uiLoading: no; uiError: no; maxTrack: 1; warmupTolerance: 10; missTolerance: 8; filterMinCF: 0.0001; filterBeta: 0.005;"
           color-space="sRGB"
           renderer="colorManagement: true, physicallyCorrectLights: true"
           vr-mode-ui="enabled: false"
@@ -237,7 +234,7 @@
               rotation="${config.modelRot}">
             </a-entity>
 
-            <!-- 2. 赤枠サイズで大きく配置した紹介カード -->
+            <!-- 2. 大型紹介カード（2.65 x 1.45） -->
             <a-plane
               src="#door-card-img"
               position="${config.cardPos}"
@@ -247,49 +244,37 @@
               material="shader: flat; transparent: true; side: double;">
             </a-plane>
 
-            <!-- 3. サイドから奥へ大きく吸い込まれる連続シェブロン矢印グループ -->
-            <a-entity id="side-depth-arrow-group"></a-entity>
+            <!-- 3. カードのすぐ下に奥を指し示す連続シェブロン矢印グループ -->
+            <a-entity id="bottom-depth-arrow-group" position="0 -1.05 0.1"></a-entity>
           </a-entity>
         </a-scene>
       `;
 
-      // 右サイド（または左サイド）から奥へ約1.2m大きく伸びる立体シェブロン矢印を生成
-      const arrowGroup = document.getElementById('side-depth-arrow-group');
-      const count = 4; // 特大シェブロンを4枚連ねて奥へ誘導
+      // カードのすぐ下に「手前から奥（-Z方向）へ連なるシェブロン矢印」を配置
+      const arrowGroup = document.getElementById('bottom-depth-arrow-group');
+      const count = 4;
 
       for (let i = 0; i < count; i++) {
         const chev = document.createElement('a-plane');
         chev.setAttribute('src', '#door-chevron-img');
-        // 特大サイズに設定
-        chev.setAttribute('width', '0.95');
-        chev.setAttribute('height', '0.95');
+        chev.setAttribute('width', '0.62');
+        chev.setAttribute('height', '0.62');
         chev.setAttribute('material', 'shader: flat; transparent: true; side: double;');
 
-        if (config.arrowSide === 'right-depth') {
-          // 右サイド手前(X: 1.25, Z: 0.25)から、ドアの奥(X: 1.45, Z: -1.1)へ吸い込まれる配置
-          const xPos = 1.25 + (i * 0.08);
-          const yPos = -0.25 + (i * 0.03);
-          const zPos = 0.25 - (i * 0.42); // +0.25m から -1.01m まで奥へ貫通
-          chev.setAttribute('position', `${xPos.toFixed(2)} ${yPos.toFixed(2)} ${zPos.toFixed(2)}`);
-          // Y軸を-52度傾けて「手前から部屋の奥を指し示す立体角度」にする
-          chev.setAttribute('rotation', '0 -52 0');
-        } else {
-          // 左サイド手前から部屋の奥へ吸い込まれる配置
-          const xPos = -1.25 - (i * 0.08);
-          const yPos = -0.25 + (i * 0.03);
-          const zPos = 0.25 - (i * 0.42);
-          chev.setAttribute('position', `${xPos.toFixed(2)} ${yPos.toFixed(2)} ${zPos.toFixed(2)}`);
-          chev.setAttribute('rotation', '0 -128 0');
-        }
+        // 手前(Z: 0.15)から扉の奥(Z: -0.75)へ伸びつつ、正面カメラからも重なりすぎず奥行きが見える配置
+        const yPos = -(i * 0.08);
+        const zPos = 0.15 - (i * 0.30);
+        chev.setAttribute('position', `0 ${yPos.toFixed(2)} ${zPos.toFixed(2)}`);
+        // 床に少し倒して奥（-Z）を指す角度
+        chev.setAttribute('rotation', '-55 0 90');
 
-        // 手前から奥へ順番に大きく波打つアニメーション
-        const delayMs = i * 180;
+        const delayMs = i * 160;
         chev.setAttribute('animation__wave', {
           property: 'scale',
           from: '0.90 0.90 0.90',
-          to: '1.18 1.18 1.18',
+          to: '1.16 1.16 1.16',
           dir: 'alternate',
-          dur: 480,
+          dur: 450,
           delay: delayMs,
           easing: 'easeInOutSine',
           loop: true
