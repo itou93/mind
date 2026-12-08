@@ -62,10 +62,6 @@
   </div>
 
   <script>
-    // =========================================================================
-    // 【3つの扉データ設定】
-    // ・大型カード（2.65 x 1.45）を維持し、そのすぐ下に奥行き連続シェブロン矢印を配置
-    // =========================================================================
     const DOORS_DATA = {
       senkou: {
         name: "穿孔室",
@@ -77,7 +73,7 @@
         cardPos: "0 -0.05 0.12",
         cardColor: "#2563eb",
         cardTitle: "次の部屋：穿孔室",
-        cardText: "昔のコンピュータの記録媒体\n「せん孔カード」の部屋だよ！",
+        cardText: "電子工作で作った作品に\nノートPCでプログラムを書き込んで動かす部屋だよ！",
         arrowLabel: "このドアの中へ進む"
       },
       densan: {
@@ -89,8 +85,8 @@
         modelRot: "0 0 0",
         cardPos: "0 -0.05 0.12",
         cardColor: "#059669",
-        cardTitle: "次の部屋：電算室",
-        cardText: "大型計算機や歴史あるマシンが\n並ぶ電算室へようこそ！",
+        cardTitle: "次の部屋：電子計算機室",
+        cardText: "3DソフトでのCG制作や\n本格的な動画編集などに使われる部屋だよ！",
         arrowLabel: "電算室の中へ進む"
       },
       puro: {
@@ -102,8 +98,8 @@
         modelRot: "0 0 0",
         cardPos: "0 -0.05 0.12",
         cardColor: "#d97706",
-        cardTitle: "次の部屋：puroルーム",
-        cardText: "部屋中に30体のキャラが隠れてる！\nお気に入りを探して撮ろう！",
+        cardTitle: "次の部屋：プログラミング室",
+        cardText: "プログラミングの基本を\n学ぶ授業を受けるための部屋だよ！",
         arrowLabel: "puroルームへ進む"
       }
     };
@@ -141,7 +137,7 @@
       ctx.fillText(title, canvas.width / 2, pad + 72);
 
       ctx.fillStyle = '#1e293b';
-      ctx.font = 'bold 48px sans-serif';
+      ctx.font = 'bold 42px sans-serif';
       const lines = text.split('\n');
       const lineHeight = 76;
       const startY = 345 - ((lines.length - 1) * lineHeight) / 2;
@@ -151,7 +147,6 @@
       return canvas.toDataURL('image/png');
     }
 
-    // GoogleマップAR風の白抜き＋青枠シェブロン（＞）画像生成
     function createChevronDataURL() {
       const canvas = document.createElement('canvas');
       canvas.width = 512;
@@ -204,7 +199,6 @@
       const chevronUrl = createChevronDataURL();
 
       const container = document.getElementById('ar-container');
-      // ★ filterMinCF: 0.0001, filterBeta: 0.005 でガクガク揺れを大幅軽減
       container.innerHTML = `
         <a-scene
           id="ar-scene"
@@ -225,7 +219,6 @@
           <a-entity light="type: directional; color: #ffffff; intensity: 1.0;" position="1 2 1"></a-entity>
 
           <a-entity mindar-image-target="targetIndex: 0" id="target-0">
-            <!-- 1. 大型カードの上に正面向きで配置したキャラクター -->
             <a-entity
               gltf-model="#door-char-asset"
               animation-mixer="clip: *; loop: repeat;"
@@ -234,7 +227,6 @@
               rotation="${config.modelRot}">
             </a-entity>
 
-            <!-- 2. 大型紹介カード（2.65 x 1.45） -->
             <a-plane
               src="#door-card-img"
               position="${config.cardPos}"
@@ -244,13 +236,11 @@
               material="shader: flat; transparent: true; side: double;">
             </a-plane>
 
-            <!-- 3. カードのすぐ下に奥を指し示す連続シェブロン矢印グループ -->
             <a-entity id="bottom-depth-arrow-group" position="0 -1.05 0.1"></a-entity>
           </a-entity>
         </a-scene>
       `;
 
-      // カードのすぐ下に「手前から奥（-Z方向）へ連なるシェブロン矢印」を配置
       const arrowGroup = document.getElementById('bottom-depth-arrow-group');
       const count = 4;
 
@@ -261,11 +251,9 @@
         chev.setAttribute('height', '0.62');
         chev.setAttribute('material', 'shader: flat; transparent: true; side: double;');
 
-        // 手前(Z: 0.15)から扉の奥(Z: -0.75)へ伸びつつ、正面カメラからも重なりすぎず奥行きが見える配置
         const yPos = -(i * 0.08);
         const zPos = 0.15 - (i * 0.30);
         chev.setAttribute('position', `0 ${yPos.toFixed(2)} ${zPos.toFixed(2)}`);
-        // 床に少し倒して奥（-Z）を指す角度
         chev.setAttribute('rotation', '-55 0 90');
 
         const delayMs = i * 160;
