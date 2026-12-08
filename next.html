@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>扉MindAR（正面キャラ＋大型カード＋奥行き1m連続矢印ナビ）</title>
+  <title>扉MindAR（大型カード＋右サイドから奥へ伸びる特大矢印ナビ）</title>
 
   <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.2.0/dist/aframe-extras.min.js"></script>
@@ -20,7 +20,6 @@
     }
     .mindar-ui-overlay, .mindar-ui-scanning { display: none !important; }
 
-    /* 上部の扉切り替えボタン */
     .door-selector {
       position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
       z-index: 10000; display: flex; gap: 6px;
@@ -36,7 +35,6 @@
       background: #0284c7; color: #ffffff;
     }
 
-    /* 下部の案内HUDパネル */
     #hud-panel {
       position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
       width: 90%; max-width: 380px; z-index: 9999;
@@ -66,10 +64,9 @@
   <script>
     // =========================================================================
     // 【3つの扉データ設定】
-    // ・arrowMode:
-    //     'depth' -> 扉を突っ切って奥へ約1m伸びる連続シェブロン矢印（>>> が奥へ伸びる）
-    //     'right' -> 右へ進む連続シェブロン矢印
-    //     'left'  -> 左へ進む連続シェブロン矢印
+    // ・arrowSide:
+    //     'right-depth' -> 右サイドから奥へ大きく吸い込まれる連続矢印（画像イメージ通り）
+    //     'left-depth'  -> 左サイドから奥へ大きく吸い込まれる連続矢印
     // =========================================================================
     const DOORS_DATA = {
       senkou: {
@@ -77,13 +74,13 @@
         mind: "mind/senkousitu.mind",
         model: "maya/zyougi_saisin.glb",
         modelScale: "12 12 12",
-        modelPos: "-0.35 0.55 0.1",
+        modelPos: "-0.45 0.85 0.1",   // 大きなカードの上に配置
         modelRot: "0 0 0",
-        cardPos: "0 -0.05 0.15",
+        cardPos: "-0.25 -0.15 0.12",  // 赤枠サイズで大きく配置
         cardColor: "#2563eb",
         cardTitle: "次の部屋：穿孔室",
         cardText: "昔のコンピュータの記録媒体\n「せん孔カード」の部屋だよ！",
-        arrowMode: "depth", // 扉を貫通して奥へ約1m伸びる矢印
+        arrowSide: "right-depth",
         arrowLabel: "このドアの中へ進む"
       },
       densan: {
@@ -91,13 +88,13 @@
         mind: "mind/densan.mind",
         model: "maya/zyougi_saisin.glb",
         modelScale: "12 12 12",
-        modelPos: "-0.35 0.55 0.1",
+        modelPos: "-0.45 0.85 0.1",
         modelRot: "0 0 0",
-        cardPos: "0 -0.05 0.15",
+        cardPos: "-0.25 -0.15 0.12",
         cardColor: "#059669",
         cardTitle: "次の部屋：電算室",
         cardText: "大型計算機や歴史あるマシンが\n並ぶ電算室へようこそ！",
-        arrowMode: "depth", // 扉を貫通して奥へ約1m伸びる矢印（右向きにしたい場合は 'right'）
+        arrowSide: "right-depth",
         arrowLabel: "電算室の中へ進む"
       },
       puro: {
@@ -105,13 +102,13 @@
         mind: "mind/puro.mind",
         model: "maya/zyougi_saisin.glb",
         modelScale: "12 12 12",
-        modelPos: "-0.35 0.55 0.1",
+        modelPos: "-0.45 0.85 0.1",
         modelRot: "0 0 0",
-        cardPos: "0 -0.05 0.15",
+        cardPos: "-0.25 -0.15 0.12",
         cardColor: "#d97706",
         cardTitle: "次の部屋：puroルーム",
         cardText: "部屋中に30体のキャラが隠れてる！\nお気に入りを探して撮ろう！",
-        arrowMode: "depth", // 扉を貫通して奥へ約1m伸びる矢印（左向きにしたい場合は 'left'）
+        arrowSide: "right-depth",
         arrowLabel: "puroルームへ進む"
       }
     };
@@ -122,45 +119,43 @@
 
     const config = DOORS_DATA[currentDoorKey];
 
-    // 紹介カード画像生成（Canvas）
     function createCardDataURL(title, text, accentColor) {
       const canvas = document.createElement('canvas');
       canvas.width = 1024;
-      canvas.height = 512;
+      canvas.height = 560;
       const ctx = canvas.getContext('2d');
 
-      const pad = 20, r = 40;
+      const pad = 20, r = 44;
       ctx.save();
       ctx.beginPath();
       ctx.roundRect(pad, pad, canvas.width - pad * 2, canvas.height - pad * 2, r);
       ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
       ctx.fill();
-      ctx.lineWidth = 16;
+      ctx.lineWidth = 18;
       ctx.strokeStyle = accentColor;
       ctx.stroke();
       ctx.clip();
 
       ctx.fillStyle = accentColor;
-      ctx.fillRect(pad, pad, canvas.width - pad * 2, 130);
+      ctx.fillRect(pad, pad, canvas.width - pad * 2, 140);
 
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 54px sans-serif';
+      ctx.font = 'bold 58px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(title, canvas.width / 2, pad + 68);
+      ctx.fillText(title, canvas.width / 2, pad + 72);
 
       ctx.fillStyle = '#1e293b';
-      ctx.font = 'bold 44px sans-serif';
+      ctx.font = 'bold 48px sans-serif';
       const lines = text.split('\n');
-      const lineHeight = 68;
-      const startY = 315 - ((lines.length - 1) * lineHeight) / 2;
+      const lineHeight = 76;
+      const startY = 345 - ((lines.length - 1) * lineHeight) / 2;
       lines.forEach((line, i) => ctx.fillText(line, canvas.width / 2, startY + i * lineHeight));
 
       ctx.restore();
       return canvas.toDataURL('image/png');
     }
 
-    // GoogleマップAR風の「白抜き＋青い太枠のシェブロン矢印（＞）」1枚分の画像生成
     function createChevronDataURL() {
       const canvas = document.createElement('canvas');
       canvas.width = 512;
@@ -170,66 +165,32 @@
       ctx.save();
       ctx.translate(256, 256);
 
-      // くの字（右向きシェブロン）のパス定義
       const drawChevronPath = () => {
         ctx.beginPath();
-        ctx.moveTo(-75, -175);
-        ctx.lineTo(15, -175);
-        ctx.lineTo(155, 0);
-        ctx.lineTo(15, 175);
-        ctx.lineTo(-75, 175);
+        ctx.moveTo(-85, -195);
+        ctx.lineTo(25, -195);
+        ctx.lineTo(175, 0);
+        ctx.lineTo(25, 195);
+        ctx.lineTo(-85, 195);
         ctx.lineTo(65, 0);
         ctx.closePath();
       };
 
-      // ドロップシャドウ
       ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
       ctx.shadowBlur = 18;
       ctx.shadowOffsetY = 8;
 
-      // 青い外枠（GoogleマップAR風ブルー #2563eb）
       drawChevronPath();
       ctx.lineJoin = 'round';
-      ctx.lineWidth = 44;
+      ctx.lineWidth = 46;
       ctx.strokeStyle = '#1d4ed8';
       ctx.stroke();
 
-      // シャドウを切って内側を白く塗りつぶす
       ctx.shadowColor = 'transparent';
       ctx.fillStyle = '#ffffff';
       ctx.fill();
 
       ctx.restore();
-      return canvas.toDataURL('image/png');
-    }
-
-    // 矢印の上に出す青いピル型ラベル（「このドアの中へ進む」など）
-    function createPillLabelDataURL(label) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 640;
-      canvas.height = 140;
-      const ctx = canvas.getContext('2d');
-
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
-      ctx.shadowBlur = 14;
-      ctx.shadowOffsetY = 6;
-
-      ctx.fillStyle = '#2563eb';
-      ctx.beginPath();
-      ctx.roundRect(20, 16, 600, 108, 54);
-      ctx.fill();
-
-      ctx.shadowColor = 'transparent';
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = '#ffffff';
-      ctx.stroke();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 44px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, 320, 72);
-
       return canvas.toDataURL('image/png');
     }
 
@@ -245,7 +206,6 @@
 
       const cardUrl = createCardDataURL(config.cardTitle, config.cardText, config.cardColor);
       const chevronUrl = createChevronDataURL();
-      const pillLabelUrl = createPillLabelDataURL(config.arrowLabel);
 
       const container = document.getElementById('ar-container');
       container.innerHTML = `
@@ -261,7 +221,6 @@
             <a-asset-item id="door-char-asset" src="${config.model}"></a-asset-item>
             <img id="door-card-img" src="${cardUrl}">
             <img id="door-chevron-img" src="${chevronUrl}">
-            <img id="door-pill-img" src="${pillLabelUrl}">
           </a-assets>
 
           <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
@@ -269,7 +228,7 @@
           <a-entity light="type: directional; color: #ffffff; intensity: 1.0;" position="1 2 1"></a-entity>
 
           <a-entity mindar-image-target="targetIndex: 0" id="target-0">
-            <!-- 1. カードの左上に正面向きで配置したキャラクター -->
+            <!-- 1. 大型カードの上に正面向きで配置したキャラクター -->
             <a-entity
               gltf-model="#door-char-asset"
               animation-mixer="clip: *; loop: repeat;"
@@ -278,69 +237,59 @@
               rotation="${config.modelRot}">
             </a-entity>
 
-            <!-- 2. マーカーに重ねて大きく表示する紹介カード -->
+            <!-- 2. 赤枠サイズで大きく配置した紹介カード -->
             <a-plane
               src="#door-card-img"
               position="${config.cardPos}"
               rotation="0 0 0"
-              width="1.65"
-              height="0.825"
+              width="2.65"
+              height="1.45"
               material="shader: flat; transparent: true; side: double;">
             </a-plane>
 
-            <!-- 3. 扉を突っ切って奥へ約1m伸びる連続シェブロン矢印グループ -->
-            <a-entity id="depth-arrow-group" position="0 -0.68 0"></a-entity>
+            <!-- 3. サイドから奥へ大きく吸い込まれる連続シェブロン矢印グループ -->
+            <a-entity id="side-depth-arrow-group"></a-entity>
           </a-entity>
         </a-scene>
       `;
 
-      // 連続シェブロン矢印（5枚連なり＋青い吹き出しラベル）を生成して配置
-      const arrowGroup = document.getElementById('depth-arrow-group');
-      const count = 5; // 5枚のシェブロンを連続配置
-
-      // 上部の青いピル型吹き出しラベル（「このドアの中へ進む」）
-      const labelPlane = document.createElement('a-plane');
-      labelPlane.setAttribute('src', '#door-pill-img');
-      labelPlane.setAttribute('position', '0 0.24 0.15');
-      labelPlane.setAttribute('width', '0.95');
-      labelPlane.setAttribute('height', '0.21');
-      labelPlane.setAttribute('material', 'shader: flat; transparent: true; side: double;');
-      arrowGroup.appendChild(labelPlane);
+      // 右サイド（または左サイド）から奥へ約1.2m大きく伸びる立体シェブロン矢印を生成
+      const arrowGroup = document.getElementById('side-depth-arrow-group');
+      const count = 4; // 特大シェブロンを4枚連ねて奥へ誘導
 
       for (let i = 0; i < count; i++) {
         const chev = document.createElement('a-plane');
         chev.setAttribute('src', '#door-chevron-img');
-        chev.setAttribute('width', '0.36');
-        chev.setAttribute('height', '0.36');
+        // 特大サイズに設定
+        chev.setAttribute('width', '0.95');
+        chev.setAttribute('height', '0.95');
         chev.setAttribute('material', 'shader: flat; transparent: true; side: double;');
 
-        if (config.arrowMode === 'depth') {
-          // 扉の少し手前(+0.1m)から扉を貫通して奥(-1.0m)まで約1.1m伸びる配置
-          // 床に少し傾けた立体角度（X: -55度, Z: 90度で奥向きシェブロン）
-          const zPos = 0.1 - (i * 0.26); // +0.10, -0.16, -0.42, -0.68, -0.94 (約1m奥まで貫通)
-          const yPos = -0.05 + (i * 0.04); // 奥に向かって少しせり上がるパース感
-          chev.setAttribute('position', `0 ${yPos.toFixed(2)} ${zPos.toFixed(2)}`);
-          chev.setAttribute('rotation', '-55 0 90');
-        } else if (config.arrowMode === 'right') {
-          // 右方向へ連続して並ぶ配置
-          const xPos = -0.35 + (i * 0.22);
-          chev.setAttribute('position', `${xPos.toFixed(2)} -0.05 0.15`);
-          chev.setAttribute('rotation', '0 0 0');
-        } else if (config.arrowMode === 'left') {
-          // 左方向へ連続して並ぶ配置
-          const xPos = 0.35 - (i * 0.22);
-          chev.setAttribute('position', `${xPos.toFixed(2)} -0.05 0.15`);
-          chev.setAttribute('rotation', '0 0 180');
+        if (config.arrowSide === 'right-depth') {
+          // 右サイド手前(X: 1.25, Z: 0.25)から、ドアの奥(X: 1.45, Z: -1.1)へ吸い込まれる配置
+          const xPos = 1.25 + (i * 0.08);
+          const yPos = -0.25 + (i * 0.03);
+          const zPos = 0.25 - (i * 0.42); // +0.25m から -1.01m まで奥へ貫通
+          chev.setAttribute('position', `${xPos.toFixed(2)} ${yPos.toFixed(2)} ${zPos.toFixed(2)}`);
+          // Y軸を-52度傾けて「手前から部屋の奥を指し示す立体角度」にする
+          chev.setAttribute('rotation', '0 -52 0');
+        } else {
+          // 左サイド手前から部屋の奥へ吸い込まれる配置
+          const xPos = -1.25 - (i * 0.08);
+          const yPos = -0.25 + (i * 0.03);
+          const zPos = 0.25 - (i * 0.42);
+          chev.setAttribute('position', `${xPos.toFixed(2)} ${yPos.toFixed(2)} ${zPos.toFixed(2)}`);
+          chev.setAttribute('rotation', '0 -128 0');
         }
 
-        // 手前から奥へ順番に脈動して流れるウェーブアニメーション
-        const delayMs = i * 160;
+        // 手前から奥へ順番に大きく波打つアニメーション
+        const delayMs = i * 180;
         chev.setAttribute('animation__wave', {
           property: 'scale',
-          from: '0.88 0.88 0.88',
-          to: '1.15 1.15 1.15',
+          from: '0.90 0.90 0.90',
+          to: '1.18 1.18 1.18',
           dir: 'alternate',
-          dur: 450,
+          dur: 480,
           delay: delayMs,
           easing: 'easeInOutSine',
           loop: true
